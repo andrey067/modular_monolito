@@ -8,9 +8,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using YARP.Gateway;
-using YARP.Gateway.Configuration;
-using YARP.Gateway.Middleware;
+using Gateway.API.Middleware;
 using Serilog;
 using Shared.Common.Security;
 
@@ -74,10 +72,6 @@ builder.Services.AddSingleton<IJwtService>(new JwtService(
     jwtSettings.GetValue<int>("ExpirationMinutes", 60)
 ));
 
-// Reverse proxy
-builder.Services.AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
-
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -107,8 +101,6 @@ builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "Evently Gateway API", Version = "v1" });
 });
-
-builder.Services.AddSingleton<IRouteConfiguration, RouteConfiguration>();
 
 var app = builder.Build();
 
@@ -147,9 +139,8 @@ app.UseMiddleware<JwtMiddleware>();
 
 app.MapControllers();
 
-app.MapReverseProxy();
-
 app.MapGet("/", () => "Evently Gateway API");
+app.MapGet("/health", () => Results.Ok("Gateway running"));
 
 app.Run();
 

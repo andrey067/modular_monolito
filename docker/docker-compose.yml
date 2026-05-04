@@ -1,6 +1,27 @@
 version: '3.8'
 
 services:
+  kong:
+    image: kong:3.6
+    container_name: kong
+    ports:
+      - "5000:8000"      # HTTP proxy
+      - "5001:8001"      # Admin API HTTP
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /usr/local/kong/declarative.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+    volumes:
+      - /home/homelab/deployments/evently/docker/kong-config.yml:/usr/local/kong/declarative.yml:ro
+    networks:
+      - evently-network
+    depends_on:
+      - gateway
+      - usersapi
+      - eventsapi
+
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
@@ -16,6 +37,8 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+    networks:
+      - evently-network
 
   rabbitmq:
     image: masstransit/rabbitmq
@@ -30,15 +53,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - evently-network
 
   usersapi:
     build:
-      context: ..
+      context: /home/homelab/deployments/evently
       dockerfile: docker/Users.Dockerfile
     ports:
       - "5012:5002"
     env_file:
-      - ./.env
+      - /home/homelab/deployments/evently/docker/.env
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=EventlyDb;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
@@ -50,15 +75,17 @@ services:
         condition: service_started
       gateway:
         condition: service_started
+    networks:
+      - evently-network
 
   eventsapi:
     build:
-      context: ..
+      context: /home/homelab/deployments/evently
       dockerfile: docker/Events.Dockerfile
     ports:
       - "5013:5003"
     env_file:
-      - ./.env
+      - /home/homelab/deployments/evently/docker/.env
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=EventlyDb;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
@@ -75,15 +102,17 @@ services:
         condition: service_healthy
       gateway:
         condition: service_started
+    networks:
+      - evently-network
 
   gateway:
     build:
-      context: ..
+      context: /home/homelab/deployments/evently
       dockerfile: docker/Gateway.Dockerfile
     ports:
       - "5010:5000"
     env_file:
-      - ./.env
+      - /home/homelab/deployments/evently/docker/.env
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://+:5000
@@ -91,11 +120,14 @@ services:
       - Jwt__SecurityKey=${JWT_SECRET_KEY}
       - Jwt__Issuer=${JWT_ISSUER}
       - Jwt__Audience=${JWT_AUDIENCE}
-      # YARP backends on Docker network (internal container ports)
-      - ReverseProxy__Clusters__userscluster__Destinations__usersapi__Address=http://usersapi:5002/
-      - ReverseProxy__Clusters__eventscluster__Destinations__eventsapi__Address=http://eventsapi:5003/
     depends_on:
       - sqlserver
+    networks:
+      - evently-network
 
 volumes:
   sqlserver_data:
+
+networks:
+  evently-network:
+    driver: bridge

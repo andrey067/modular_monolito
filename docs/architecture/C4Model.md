@@ -10,17 +10,19 @@ This document describes the C4Model architecture for the Evently microservices p
 flowchart TB
     subgraph Evently["Evently System"]
         direction TB
-        GW["API Gateway\nYARP + Auth /api/auth\nJWT/JWKS + EventlyDb (auth schema)\nMigrate + Seed on startup"]
+        KG["Kong Gateway 3.6\nProxy (5000) + Admin API (5001)\nJWT Plugin"]
+        GW["Gateway API\n/api/auth + JWKS\nAuthDbContext (auth schema)\nMigrate + Seed on startup"]
         US["Users API\nMediatR CQRS\nMigrate on startup"]
         ES["Events API\nRabbitMQ\nMigrate on startup"]
         DB[(["SQL Server 2022\nEventlyDb (auth / users / events schemas)"])]
         MQ[("RabbitMQ\nMessage Broker")]
     end
 
-    Client["Mobile/Web Clients"] -->|"HTTPS"| GW
-    GW -->|"proxy /api/users"| US
-    GW -->|"proxy /api/events /tickets /attendance"| ES
-    GW -.->|"auth seed + migrate"| DB
+    Client["Mobile/Web Clients"] -->|"HTTPS"| KG
+    KG -->|"Route: /api/auth"| GW
+    KG -->|"Route: /api/users"| US
+    KG -->|"Route: /api/events /tickets /attendance"| ES
+    GW -.->|"migrate + seed"| DB
     US -.->|"migrate"| DB
     ES -.->|"migrate"| DB
     ES --> MQ
@@ -46,7 +48,8 @@ flowchart TB
 
 | Container | Technology | Purpose | Port (host) |
 |-----------|------------|---------|--------------|
-| API Gateway | YARP 2.1 / .NET 8 | `/api/auth/*` (JWT + JWKS), reverse proxy `/api/users` → Users (5002), `/api/events`/`/api/tickets`/`/api/attendance` → Events (5003) | 5000 |
+| Kong Gateway | Kong 3.6 / PostgreSQL | Route-based proxy, JWT validation plugin, Admin API | 5000 (proxy) / 5001 (admin) |
+| Gateway | ASP.NET Core 8 | `/api/auth/*` (JWT + JWKS), pure auth service (no proxy) | 5010 |
 | Users API | ASP.NET Core 8 / MediatR | User profile management with CQRS pattern | 5002 |
 | Events API | ASP.NET Core 8 / RabbitMQ | Event creation, ticket purchasing, attendance registration | 5003 |
 
@@ -77,9 +80,18 @@ flowchart TB
 | JwksService | Shared.Common | Produces JWKS endpoint from symmetric key |
 | AuthDbContext | Shared.Infrastructure | EF Core — schema `auth`, `auth.Users` entity |
 | DbSeeder | Gateway | Seeds `auth.Users`, mirrors to `users.Users`, seeds sample `events.Events` |
-| YarpRouteConfiguration | Gateway | Path-based routing rules with JWT Bearer auth policy |
-| RequestTransforms | Gateway | Adds `X-Forwarded-For`, `X-Request-Id`, forwards JWT to backends |
 | **Startup behavior** | Gateway | `MigrateAsync` all three contexts → then `DbSeeder.SeedAsync` (auth + users + events) |
+
+### Kong Gateway Components
+
+| Component | Location | Description |
+|-----------|----------|--------------|
+| kong.yml | docker/ | Declarative configuration for services, routes, JWT plugin |
+| auth-route | Kong | Route: `/api/auth` → Gateway auth service |
+| users-route | Kong | Route: `/api/users` → Users API |
+| events-route | Kong | Route: `/api/events` → Events API |
+| tickets-route | Kong | Route: `/api/tickets` → Events API |
+| attendance-route | Kong | Route: `/api/attendance` → Events API |
 
 ### Users API Components
 
@@ -156,9 +168,10 @@ flowchart LR
 |-----------|------------|---------|-------|
 | Runtime | .NET | 8.0 | LTS |
 | Framework | ASP.NET Core | 8.0 | Cross-platform |
-| API Gateway | YARP | 2.1 | Reverse proxy toolkit |
+| API Gateway | Kong | 3.6 | Declarative YAML config, JWT plugin |
 | ORM | Entity Framework Core | 8.0 | Database access via Shared.Infrastructure |
 | Database | SQL Server | 2022 | Single DB `EventlyDb`, 3 schemas |
+| Kong DB | PostgreSQL | - | Kong configuration storage |
 | Messaging | RabbitMQ | - | Async processing |
 | CQRS | MediatR | 12.2.0 | Command/Query separation |
 | Auth | JWT + JWKS | - | Token-based auth, symmetric key |
@@ -173,10 +186,10 @@ flowchart LR
 - `JwtService` generates tokens; `JwksService` exposes `/api/auth/jwks`
 - `JwtMiddleware` validates token on every request before routing
 
-### YARP Configuration
-- Route-based path matching with cluster destinations
-- Request transforms for headers (X-Forwarded-For, Authorization)
-- JWT Bearer authentication policy per route
+### Kong Gateway Configuration
+- Declarative `kong.yml` with services, routes, and JWT plugin
+- Route-based path matching with service destinations
+- JWT validation handled by Kong plugin (not custom middleware)
 
 ### EF Core — One DB, Three Schemas
 - Each `DbContext` maps entities to its schema via `ToTable("TableName", "schema")`

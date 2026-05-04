@@ -25,7 +25,7 @@ Evently e um template de microsservicos .NET 8 que implementa:
 - **Gestao de Usuarios**: Cadastro e autenticacao
 - **Gestao de Eventos**: Criacao de eventos e compra de ingressos
 - **Registro de Presenca**: Check-in em eventos
-- **API Gateway**: Centralizacao de requisicoes com YARP
+- **API Gateway**: Centralizacao de requisicoes com Kong Gateway
 
 ---
 
@@ -37,10 +37,15 @@ Evently e um template de microsservicos .NET 8 que implementa:
                                     └────────┬────────┘
                                              │
                                     ┌────────▼────────┐
-                                    │   API Gateway    │
-                                    │  YARP + /api/auth │
-                                    │ JWT + JWKS embed. │
-                                    │   localhost:5000  │
+                                    │   Kong Gateway  │
+                                    │   localhost:5000 │
+                                    │  JWT Plugin     │
+                                    └────────┬────────┘
+                                             │
+                                    ┌────────▼────────┐
+                                    │   Gateway API   │
+                                    │ /api/auth + JWKS│
+                                    │   localhost:5010│
                                     └────────┬────────┘
                                              │
                     ┌────────────────────────┼────────────────────────┐
@@ -65,7 +70,8 @@ Evently e um template de microsservicos .NET 8 que implementa:
 
 | Servico | Descricao | Porta |
 |---------|-----------|-------|
-| Gateway | YARP + autenticacao (`/api/auth/*`) + JWKS + proxy `/api/users` e `/api/events` | 5000 |
+| Kong Gateway | Kong API Gateway + JWT Plugin | 5000 |
+| Gateway | /api/auth (autenticacao) + JWKS | 5010 |
 | UsersAPI | Gestao de usuarios | 5002 |
 | EventsAPI | Gestao de eventos, ingressos e presenca | 5003 |
 
@@ -77,7 +83,7 @@ Evently e um template de microsservicos .NET 8 que implementa:
 |-----------|------------|
 | Runtime | .NET 8.0 |
 | Framework | ASP.NET Core |
-| API Gateway | YARP 2.1.0 |
+| API Gateway | Kong Gateway 3.6 |
 | ORM | Entity Framework Core 8.0 |
 | Database | SQL Server 2022 |
 | Messaging | RabbitMQ |
@@ -96,10 +102,9 @@ Evently e um template de microsservicos .NET 8 que implementa:
 ```
 Evently/
 ├── src/
-│   ├── Gateway/                    # YARP + /api/auth (Controllers, Entities, EF Auth)
+│   ├── Gateway/                    # /api/auth (Controllers, Entities, EF Auth)
 │   │   ├── Controllers/
 │   │   ├── Middleware/
-│   │   ├── Configuration/
 │   │   ├── appsettings.json
 │   │   └── Program.cs
 │   ├── Services/
@@ -193,15 +198,23 @@ cd docker
 docker-compose up -d
 ```
 
+### Kong Gateway
+
+O Kong Gateway substitui o YARP como API Gateway. Acesse:
+- **Proxy**: http://localhost:5000
+- **Admin API**: http://localhost:5001
+
 ### Servicos Disponiveis
 
 | Servico | URL |
 |---------|-----|
-| Gateway (inclui `/api/auth`) | http://localhost:5000 (Docker homelab: ex. `5010`) |
-| UsersAPI | Via Gateway em produção; direto `http://localhost:5002` em dev |
-| EventsAPI | Via Gateway em produção; direto `http://localhost:5003` em dev |
+| Kong Gateway | http://localhost:5000 (Docker homelab: ex. `5010`) |
+| Kong Admin API | http://localhost:5001 |
+| Gateway (Auth) | http://localhost:5010 |
+| UsersAPI | Via Kong em producao; direto `http://localhost:5002` em dev |
+| EventsAPI | Via Kong em producao; direto `http://localhost:5003` em dev |
 | RabbitMQ | http://localhost:15672 (guest/guest) |
-| SQL Server | localhost:14330 (mapeado no `docker/docker-compose.yml`; evita conflito com instância local) |
+| SQL Server | localhost:14330 (mapeado no `docker/docker-compose.yml`; evita conflito com instancia local) |
 
 ### Parar todos os servicos
 

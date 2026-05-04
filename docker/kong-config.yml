@@ -1,0 +1,35 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: auth-service
+    url: http://gateway:5000/api/auth
+    routes:
+      - name: auth-route
+        paths:
+          - /api/auth
+        strip_path: false
+
+  - name: users-service
+    url: http://usersapi:5002
+    routes:
+      - name: users-route
+        paths:
+          - /api/users
+        strip_path: true
+
+  - name: events-service
+    url: http://eventsapi:5003
+    routes:
+      - name: events-route
+        paths:
+          - /api/events
+        strip_path: true
+      - name: tickets-route
+        paths:
+          - /api/tickets
+        strip_path: true
+      - name: attendance-route
+        paths:
+          - /api/attendance
+        strip_path: true
