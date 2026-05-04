@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "postman": {
+      "type": "http",
+      "url": "https://mcp.postman.com/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_POSTMAN_API_KEY"
+      }
+    },
+    "scryer": {
+      "type": "stdio",
+      "command": "/Applications/scryer.app/Contents/MacOS/scryer-mcp"
+    }
+  }
+}

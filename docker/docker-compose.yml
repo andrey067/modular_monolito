@@ -1,0 +1,101 @@
+version: '3.8'
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=${SA_PASSWORD}
+      - MSSQL_PID=Developer
+    ports:
+      - "14330:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:1433 || exit 0"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  rabbitmq:
+    image: masstransit/rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_USER}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASS}
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  usersapi:
+    build:
+      context: ..
+      dockerfile: docker/Users.Dockerfile
+    ports:
+      - "5012:5002"
+    env_file:
+      - ./.env
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=EventlyDb;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+      - Jwt__SecurityKey=${JWT_SECRET_KEY}
+      - Jwt__Issuer=${JWT_ISSUER}
+      - Jwt__Audience=${JWT_AUDIENCE}
+    depends_on:
+      sqlserver:
+        condition: service_started
+      gateway:
+        condition: service_started
+
+  eventsapi:
+    build:
+      context: ..
+      dockerfile: docker/Events.Dockerfile
+    ports:
+      - "5013:5003"
+    env_file:
+      - ./.env
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=EventlyDb;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+      - Jwt__SecurityKey=${JWT_SECRET_KEY}
+      - Jwt__Issuer=${JWT_ISSUER}
+      - Jwt__Audience=${JWT_AUDIENCE}
+      - RabbitMQ__HostName=${RABBITMQ_HOST}
+      - RabbitMQ__UserName=${RABBITMQ_USER}
+      - RabbitMQ__Password=${RABBITMQ_PASS}
+    depends_on:
+      sqlserver:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: docker/Gateway.Dockerfile
+    ports:
+      - "5010:5000"
+    env_file:
+      - ./.env
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:5000
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=EventlyDb;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+      - Jwt__SecurityKey=${JWT_SECRET_KEY}
+      - Jwt__Issuer=${JWT_ISSUER}
+      - Jwt__Audience=${JWT_AUDIENCE}
+      # YARP backends on Docker network (internal container ports)
+      - ReverseProxy__Clusters__userscluster__Destinations__usersapi__Address=http://usersapi:5002/
+      - ReverseProxy__Clusters__eventscluster__Destinations__eventsapi__Address=http://eventsapi:5003/
+    depends_on:
+      - sqlserver
+
+volumes:
+  sqlserver_data:
