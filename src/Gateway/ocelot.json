@@ -1,0 +1,71 @@
+{
+  "Routes": [
+    {
+      "UpstreamPathTemplate": "/api/users/{**catch-all}",
+      "DownstreamPathTemplate": "/api/users/{**catch-all}",
+      "UpstreamHttpMethod": ["GET", "POST", "PUT", "DELETE", "PATCH"],
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "usersapi",
+          "Port": 5002
+        }
+      ],
+      "Key": "users",
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "Bearer"
+      }
+    },
+    {
+      "UpstreamPathTemplate": "/api/events/{**catch-all}",
+      "DownstreamPathTemplate": "/api/events/{**catch-all}",
+      "UpstreamHttpMethod": ["GET", "POST", "PUT", "DELETE", "PATCH"],
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "eventsapi",
+          "Port": 5003
+        }
+      ],
+      "Key": "events",
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "Bearer"
+      }
+    },
+    {
+      "UpstreamPathTemplate": "/api/tickets/{**catch-all}",
+      "DownstreamPathTemplate": "/api/tickets/{**catch-all}",
+      "UpstreamHttpMethod": ["GET", "POST", "PUT", "DELETE", "PATCH"],
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "eventsapi",
+          "Port": 5003
+        }
+      ],
+      "Key": "tickets",
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "Bearer"
+      }
+    },
+    {
+      "UpstreamPathTemplate": "/api/attendance/{**catch-all}",
+      "DownstreamPathTemplate": "/api/attendance/{**catch-all}",
+      "UpstreamHttpMethod": ["GET", "POST", "PUT", "DELETE", "PATCH"],
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "eventsapi",
+          "Port": 5003
+        }
+      ],
+      "Key": "attendance",
+      "AuthenticationOptions": {
+        "AuthenticationProviderKey": "Bearer"
+      }
+    }
+  ],
+  "GlobalConfiguration": {
+    "BaseUrl": "http://localhost:5010"
+  }
+}

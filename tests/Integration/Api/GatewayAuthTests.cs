@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Evently.IntegrationTests.Fixtures;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -8,25 +7,22 @@ using Xunit;
 
 namespace Evently.IntegrationTests.Api;
 
-public class GatewayAuthTests : IClassFixture<GatewayWebApplicationFactory>
+public class GatewayAuthTests : IClassFixture<HttpClient>, IDisposable
 {
-    private readonly GatewayWebApplicationFactory _factory;
+    private readonly HttpClient _client;
 
-    public GatewayAuthTests(GatewayWebApplicationFactory factory)
+    public GatewayAuthTests()
     {
-        _factory = factory;
+        _client = new HttpClient { BaseAddress = new Uri("http://localhost:5010") };
     }
 
-    private HttpClient CreateClient()
+    public void Dispose()
     {
-        var client = _factory.CreateClient();
-        return client;
+        _client.Dispose();
     }
 
     private async Task<HttpClient> CreateAuthenticatedClientAsync()
     {
-        var client = CreateClient();
-
         var loginRequest = new
         {
             email = "admin@test.com",
@@ -34,7 +30,7 @@ public class GatewayAuthTests : IClassFixture<GatewayWebApplicationFactory>
         };
 
         var content = new StringContent(JsonSerializer.Serialize(loginRequest), Encoding.UTF8, "application/json");
-        var response = await client.PostAsync("/api/auth/login", content);
+        var response = await _client.PostAsync("/api/auth/login", content);
 
         if (response.StatusCode == HttpStatusCode.OK)
         {
@@ -42,11 +38,13 @@ public class GatewayAuthTests : IClassFixture<GatewayWebApplicationFactory>
             var token = result?.RootElement.GetProperty("data").GetProperty("token").GetString();
             if (!string.IsNullOrEmpty(token))
             {
-                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                var authClient = new HttpClient { BaseAddress = new Uri("http://localhost:5010") };
+                authClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                return authClient;
             }
         }
 
-        return client;
+        return _client;
     }
 
     [Fact]
@@ -59,9 +57,8 @@ public class GatewayAuthTests : IClassFixture<GatewayWebApplicationFactory>
         };
 
         var content = new StringContent(JsonSerializer.Serialize(loginRequest), Encoding.UTF8, "application/json");
-        var client = CreateClient();
 
-        var response = await client.PostAsync("/api/auth/login", content);
+        var response = await _client.PostAsync("/api/auth/login", content);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -81,9 +78,8 @@ public class GatewayAuthTests : IClassFixture<GatewayWebApplicationFactory>
         };
 
         var content = new StringContent(JsonSerializer.Serialize(loginRequest), Encoding.UTF8, "application/json");
-        var client = CreateClient();
 
-        var response = await client.PostAsync("/api/auth/login", content);
+        var response = await _client.PostAsync("/api/auth/login", content);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
@@ -103,9 +99,8 @@ public class GatewayAuthTests : IClassFixture<GatewayWebApplicationFactory>
         };
 
         var content = new StringContent(JsonSerializer.Serialize(registerRequest), Encoding.UTF8, "application/json");
-        var client = CreateClient();
 
-        var response = await client.PostAsync("/api/auth/register", content);
+        var response = await _client.PostAsync("/api/auth/register", content);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -126,12 +121,11 @@ public class GatewayAuthTests : IClassFixture<GatewayWebApplicationFactory>
         };
 
         var content = new StringContent(JsonSerializer.Serialize(registerRequest), Encoding.UTF8, "application/json");
-        var client = CreateClient();
 
-        var response1 = await client.PostAsync("/api/auth/register", content);
+        var response1 = await _client.PostAsync("/api/auth/register", content);
         response1.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var response2 = await client.PostAsync("/api/auth/register", content);
+        var response2 = await _client.PostAsync("/api/auth/register", content);
         response2.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         var result = await response2.Content.ReadFromJsonAsync<JsonDocument>();
@@ -142,9 +136,7 @@ public class GatewayAuthTests : IClassFixture<GatewayWebApplicationFactory>
     [Fact]
     public async Task GetJwks_Returns200WithKeys()
     {
-        var client = CreateClient();
-
-        var response = await client.GetAsync("/api/auth/jwks");
+        var response = await _client.GetAsync("/api/auth/jwks");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -156,9 +148,7 @@ public class GatewayAuthTests : IClassFixture<GatewayWebApplicationFactory>
     [Fact]
     public async Task ProtectedEndpoint_WithoutToken_ReturnsUnauthorized()
     {
-        var client = CreateClient();
-
-        var response = await client.GetAsync("/api/users");
+        var response = await _client.GetAsync("/api/users");
 
         response.StatusCode.Should().BeOneOf(HttpStatusCode.Unauthorized, HttpStatusCode.NotFound, HttpStatusCode.BadGateway);
     }

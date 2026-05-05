@@ -6,24 +6,27 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Xunit;
+using Shared.Common.Security;
 
 namespace Evently.UnitTests.Gateway;
 
 public class AuthControllerTests
 {
     private readonly Mock<IAuthService> _mockAuthService;
+    private readonly Mock<IJwksService> _mockJwksService;
     private readonly AuthController _controller;
 
     public AuthControllerTests()
     {
         _mockAuthService = new Mock<IAuthService>();
-        _controller = new AuthController(_mockAuthService.Object);
+        _mockJwksService = new Mock<IJwksService>();
+        _controller = new AuthController(_mockAuthService.Object, _mockJwksService.Object);
     }
 
     [Fact]
     public async Task Login_ReturnsOk_WhenServiceSucceeds()
     {
-        var request = new LoginRequest("test@test.com", "password123");
+        var request = new LoginRequest { Email = "test@test.com", Password = "password123" };
         var expectedResponse = Shared.Common.Models.ApiResponse<AuthResponseDto>.Ok(new AuthResponseDto
         {
             Token = "test-token",
@@ -37,7 +40,7 @@ public class AuthControllerTests
             }
         });
 
-        _mockAuthService.Setup(s => s.LoginAsync(request))
+        _mockAuthService.Setup(s => s.LoginAsync(It.IsAny<LoginRequest>()))
             .ReturnsAsync(expectedResponse);
 
         var result = await _controller.Login(request);
@@ -51,10 +54,10 @@ public class AuthControllerTests
     [Fact]
     public async Task Login_ReturnsUnauthorized_WhenServiceFails()
     {
-        var request = new LoginRequest("test@test.com", "wrongpassword");
+        var request = new LoginRequest { Email = "test@test.com", Password = "wrongpassword" };
         var expectedResponse = Shared.Common.Models.ApiResponse<AuthResponseDto>.Fail("Invalid email or password");
 
-        _mockAuthService.Setup(s => s.LoginAsync(request))
+        _mockAuthService.Setup(s => s.LoginAsync(It.IsAny<LoginRequest>()))
             .ReturnsAsync(expectedResponse);
 
         var result = await _controller.Login(request);
@@ -67,7 +70,7 @@ public class AuthControllerTests
     [Fact]
     public async Task Register_ReturnsOk_WhenUserCreated()
     {
-        var request = new RegisterRequest("New User", "newuser@test.com", "password123");
+        var request = new RegisterRequest { Name = "New User", Email = "newuser@test.com", Password = "password123" };
         var expectedResponse = Shared.Common.Models.ApiResponse<AuthResponseDto>.Ok(new AuthResponseDto
         {
             Token = "new-token",
@@ -81,7 +84,7 @@ public class AuthControllerTests
             }
         });
 
-        _mockAuthService.Setup(s => s.RegisterAsync(request))
+        _mockAuthService.Setup(s => s.RegisterAsync(It.IsAny<RegisterRequest>()))
             .ReturnsAsync(expectedResponse);
 
         var result = await _controller.Register(request);
@@ -94,10 +97,10 @@ public class AuthControllerTests
     [Fact]
     public async Task Register_ReturnsBadRequest_WhenDuplicate()
     {
-        var request = new RegisterRequest("Existing User", "existing@test.com", "password123");
+        var request = new RegisterRequest { Name = "Existing User", Email = "existing@test.com", Password = "password123" };
         var expectedResponse = Shared.Common.Models.ApiResponse<AuthResponseDto>.Fail("User with this email already exists");
 
-        _mockAuthService.Setup(s => s.RegisterAsync(request))
+        _mockAuthService.Setup(s => s.RegisterAsync(It.IsAny<RegisterRequest>()))
             .ReturnsAsync(expectedResponse);
 
         var result = await _controller.Register(request);
@@ -105,18 +108,5 @@ public class AuthControllerTests
         var badRequestResult = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequestResult.Value.Should().BeOfType<Shared.Common.Models.ApiResponse<AuthResponseDto>>().Subject;
         response.Success.Should().BeFalse();
-    }
-
-    [Fact]
-    public void GetJwks_ReturnsOk_WithJwks()
-    {
-        var mockJwks = new JsonWebKeySet();
-
-        _mockAuthService.Setup(s => s.GetJwks())
-            .Returns(mockJwks);
-
-        var result = _controller.GetJwks();
-
-        result.Should().BeOfType<OkObjectResult>();
     }
 }

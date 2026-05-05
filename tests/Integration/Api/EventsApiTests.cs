@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Evently.IntegrationTests.Fixtures;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -8,21 +7,23 @@ using Xunit;
 
 namespace Evently.IntegrationTests.Api;
 
-public class EventsApiTests : IClassFixture<GatewayWebApplicationFactory>
+public class EventsApiTests : IClassFixture<HttpClient>, IDisposable
 {
-    private readonly GatewayWebApplicationFactory _factory;
-    private HttpClient _client = null!;
+    private readonly HttpClient _client;
     private string _token = null!;
 
-    public EventsApiTests(GatewayWebApplicationFactory factory)
+    public EventsApiTests()
     {
-        _factory = factory;
+        _client = new HttpClient { BaseAddress = new Uri("http://localhost:5010") };
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
     }
 
     private async Task AuthenticateAsync()
     {
-        _client = _factory.CreateClient();
-
         var loginRequest = new { email = "admin@test.com", password = "123456" };
         var content = new StringContent(JsonSerializer.Serialize(loginRequest), Encoding.UTF8, "application/json");
         var response = await _client.PostAsync("/api/auth/login", content);

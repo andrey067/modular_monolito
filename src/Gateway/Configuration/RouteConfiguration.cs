@@ -1,11 +1,11 @@
-namespace YARP.Gateway.Configuration;
+namespace Gateway.Configuration;
 
-public interface IRouteConfiguration
+public interface IGatewayRouteConfig
 {
     bool IsRouteAuthenticated(string path);
 }
 
-public class RouteConfiguration : IRouteConfiguration
+public class GatewayRouteConfig : IGatewayRouteConfig
 {
     private readonly HashSet<string> _authenticatedRoutes = new(StringComparer.OrdinalIgnoreCase)
     {

@@ -20,6 +20,8 @@ RUN dotnet restore "src/Gateway/Gateway.API.csproj"
 FROM restore AS build
 COPY . .
 WORKDIR "/src/src/Gateway"
+# ocelot.json is in src/Gateway/ but publish runs from src/Gateway/; copy to make it available
+COPY src/Gateway/ocelot.json ./
 RUN dotnet build "Gateway.API.csproj" -c Release -o /app/build
 
 # Stage 3: Publish

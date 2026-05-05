@@ -1,8 +1,44 @@
+using System.Text.Json.Serialization;
+
 namespace Gateway.API.DTOs;
 
-public record LoginRequest(string Email, string Password);
+public class LoginRequest
+{
+    [JsonPropertyName("email")]
+    public string Email { get; set; } = string.Empty;
 
-public record RegisterRequest(string Name, string Email, string Password);
+    [JsonPropertyName("password")]
+    public string Password { get; set; } = string.Empty;
+
+    public LoginRequest() { }
+
+    public LoginRequest(string email, string password)
+    {
+        Email = email;
+        Password = password;
+    }
+}
+
+public class RegisterRequest
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("email")]
+    public string Email { get; set; } = string.Empty;
+
+    [JsonPropertyName("password")]
+    public string Password { get; set; } = string.Empty;
+
+    public RegisterRequest() { }
+
+    public RegisterRequest(string name, string email, string password)
+    {
+        Name = name;
+        Email = email;
+        Password = password;
+    }
+}
 
 public record AuthResponseDto
 {

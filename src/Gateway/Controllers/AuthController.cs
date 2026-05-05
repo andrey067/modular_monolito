@@ -2,6 +2,7 @@ using Gateway.API.DTOs;
 using Gateway.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared.Common.Security;
 
 namespace Gateway.API.Controllers;
 
@@ -10,10 +11,12 @@ namespace Gateway.API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IJwksService _jwksService;
 
-    public AuthController(IAuthService authService)
+    public AuthController(IAuthService authService, IJwksService jwksService)
     {
         _authService = authService;
+        _jwksService = jwksService;
     }
 
     [HttpPost("login")]
@@ -38,5 +41,13 @@ public class AuthController : ControllerBase
             return BadRequest(result);
 
         return Ok(result);
+    }
+
+    [HttpGet("jwks")]
+    [AllowAnonymous]
+    public IActionResult GetJwks()
+    {
+        var jwks = _jwksService.GetJwks();
+        return Ok(jwks);
     }
 }

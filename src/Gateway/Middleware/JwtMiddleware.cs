@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.IdentityModel.Tokens;
 using Shared.Common.Security;
 
-namespace YARP.Gateway.Middleware;
+namespace Gateway.Middleware;
 
 public class JwtMiddleware
 {

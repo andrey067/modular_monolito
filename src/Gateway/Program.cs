@@ -8,9 +8,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using YARP.Gateway;
-using YARP.Gateway.Configuration;
-using YARP.Gateway.Middleware;
+using Ocelot.DependencyInjection;
+using Ocelot.Middleware;
+using Gateway.Configuration;
+using Gateway.Middleware;
 using Serilog;
 using Shared.Common.Security;
 
@@ -24,6 +25,11 @@ if (File.Exists(dotEnvPath))
 // Set URLs from environment
 var urls = Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "http://+:5000";
 builder.WebHost.UseUrls(urls);
+
+// Ocelot configuration from ocelot.json (must be added before AddOcelot)
+builder.Configuration
+    .SetBasePath(builder.Environment.ContentRootPath)
+    .AddOcelot();
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
@@ -73,10 +79,10 @@ builder.Services.AddSingleton<IJwtService>(new JwtService(
     jwtSettings["Audience"] ?? "Evently",
     jwtSettings.GetValue<int>("ExpirationMinutes", 60)
 ));
+builder.Services.AddSingleton<IJwksService>(new JwksService(securityKey));
 
-// Reverse proxy
-builder.Services.AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+// Reverse proxy - only for microservices, NOT for auth endpoints
+builder.Services.AddOcelot();
 
 builder.Services.AddAuthentication(options =>
 {
@@ -108,7 +114,7 @@ builder.Services.AddSwaggerGen(c =>
     c.SwaggerDoc("v1", new OpenApiInfo { Title = "Evently Gateway API", Version = "v1" });
 });
 
-builder.Services.AddSingleton<IRouteConfiguration, RouteConfiguration>();
+builder.Services.AddSingleton<IGatewayRouteConfig, GatewayRouteConfig>();
 
 var app = builder.Build();
 
@@ -146,8 +152,6 @@ app.UseAuthorization();
 app.UseMiddleware<JwtMiddleware>();
 
 app.MapControllers();
-
-app.MapReverseProxy();
 
 app.MapGet("/", () => "Evently Gateway API");
 
